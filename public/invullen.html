@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Jaaroverzicht invullen</title>
+<link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Baloo+2:wght@500;700;800&family=Nunito:wght@400;600;800&family=Patrick+Hand&display=swap">
+<style>
+:root{--ink:#1f2a44;--mut:#6b7488;--line:#e3e6ee;--bg:#f5f6fa;--card:#fff;--ac:#4a63b8}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body>.top{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid var(--line);padding:10px 14px 0}
+body>.top .brand{display:flex;align-items:baseline;gap:8px;margin-bottom:6px}
+body>.top .brand b{font-size:17px}
+body>.top .brand span{color:var(--mut);font-size:13px}
+.tabs{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none}
+.tabs button{flex:none;border:0;background:none;padding:10px 12px;font:inherit;font-weight:600;color:var(--mut);border-bottom:3px solid transparent;cursor:pointer}
+.tabs button.on{color:var(--ink);border-bottom-color:var(--ac)}
+main{max-width:1100px;margin:0 auto;padding:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:14px}
+.card h2{margin:0 0 10px;font-size:16px}
+.card p.hint,.hint{color:var(--mut);font-size:13px;margin:4px 0 10px}
+label{display:block;font-size:13px;font-weight:600;color:#44506b;margin-bottom:10px}
+label small{font-weight:400;color:var(--mut)}
+input[type=text],input[type=number],input[type=date],select{display:block;width:100%;margin-top:4px;padding:9px 10px;border:1px solid #cfd5e3;border-radius:9px;font:inherit;background:#fff;color:var(--ink);min-height:40px}
+input[type=color]{display:block;width:100%;height:40px;margin-top:4px;padding:2px;border:1px solid #cfd5e3;border-radius:9px;background:#fff}
+label.chk{display:flex;gap:8px;align-items:center;font-weight:500}
+label.chk input{width:18px;height:18px;margin:0}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.row3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.row5{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+@media(max-width:520px){.row3{grid-template-columns:1fr 1fr}}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+button.b{border:1px solid #cfd5e3;background:#fff;color:var(--ink);padding:9px 14px;border-radius:10px;font:inherit;font-weight:600;cursor:pointer;min-height:40px}
+button.b.p{background:var(--ac);border-color:var(--ac);color:#fff}
+button.b.d{color:#b3261e;border-color:#e8b9b5}
+button.b:disabled{opacity:.5}
+.seg{display:inline-flex;border:1px solid #cfd5e3;border-radius:10px;overflow:hidden;margin-bottom:12px;background:#fff}
+.seg button{border:0;background:#fff;padding:9px 14px;font:inherit;font-weight:600;color:var(--mut);cursor:pointer}
+.seg button.on{background:var(--ac);color:#fff}
+.erow{display:grid;grid-template-columns:84px 1fr;gap:2px 10px;align-items:center;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;padding:9px 2px;font:inherit;color:inherit;cursor:pointer}
+.erow:last-child{border-bottom:0}
+.erow .dt{color:var(--mut);font-size:13px;grid-row:1/3}
+.erow .sp{grid-column:2}
+.erow .tt{font-weight:600}
+.erow .chip,.chip{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;border:1px solid transparent;white-space:nowrap}
+.filters{display:grid;grid-template-columns:1fr 1.4fr;gap:10px}
+.tl{display:grid;grid-template-columns:1fr 44px 44px 40px;gap:8px;align-items:end;margin-bottom:8px}
+.tl label{margin:0}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#1f2a44;color:#fff;padding:10px 16px;border-radius:99px;font-weight:600;font-size:14px;z-index:20;box-shadow:0 6px 20px rgba(0,0,0,.2)}
+.pwrap{overflow:hidden;border-radius:10px;border:1px solid var(--line);background:#fff}
+.pstage{transform-origin:0 0;width:420mm}
+.logoprev{max-height:70px;max-width:100%;display:block;margin:6px 0 8px;border:1px dashed #cfd5e3;border-radius:8px;padding:4px}
+textarea.code{width:100%;height:120px;font:12px/1.3 ui-monospace,monospace;border:1px solid #cfd5e3;border-radius:9px;padding:8px}
+.warn{background:#fff6e0;border:1px solid #f0d58a;border-radius:10px;padding:10px 12px;font-size:13px;margin-bottom:12px}
+/* dag aanklikken */
+#pv .jo .r[data-d]{cursor:pointer}
+#pv .jo .r[data-d]:hover{outline:2px solid var(--ac);outline-offset:-2px;position:relative}
+#pv .jo .r.sel{outline:3px solid var(--ac);outline-offset:-3px;position:relative}
+#pv .jo .it[data-id]{cursor:pointer}
+#pv .jo .it[data-id]:hover{background:#eef1fa}
+.ov{position:fixed;inset:0;background:rgba(20,28,50,.45);z-index:30;display:flex;align-items:flex-end;justify-content:center}
+.dlg{background:#fff;width:100%;max-width:520px;max-height:92vh;overflow:auto;border-radius:16px 16px 0 0;padding:14px 16px 18px;box-shadow:0 10px 40px rgba(0,0,0,.25)}
+@media(min-width:600px){.ov{align-items:center}.dlg{border-radius:16px}}
+.dlg .dh{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px}
+.dlg .dh h2{margin:0;font-size:18px}
+.dlg .dh button{border:0;background:#f1f3f8;border-radius:50%;width:36px;height:36px;font-size:18px;cursor:pointer;color:var(--ink)}
+.dlg h3{font-size:14px;margin:14px 0 8px;color:#44506b}
+.dlg .erow.on{background:#eef1fa;border-radius:8px}
+.top .brand{flex-wrap:wrap}
+.yr{display:flex;gap:8px;align-items:center;margin-left:auto}
+.yr select{display:inline-block;width:auto;min-height:32px;padding:4px 8px;margin:0;font-weight:600}
+.yr a{font-size:13px;color:var(--ac);font-weight:600;text-decoration:none;white-space:nowrap}
+.st{font-size:12px;color:var(--mut);white-space:nowrap}
+.st.ok::before{content:"✓ ";color:#2e9a3e}
+.st.err{color:#b3261e;font-weight:600}
+details summary{margin:8px 0}
+</style>
+<style id="jocss"></style>
+</head>
+<body>
+<div class="top">
+  <div class="brand"><b>Jaaroverzicht</b><span id="sub"></span>
+    <div class="yr"><span class="st" id="syncst">Laden…</span><select id="jaarsel" aria-label="Schooljaar"></select><a id="ouderlink" href="#" target="_blank" rel="noopener">Ouderpagina ↗</a></div>
+  </div>
+  <div class="tabs" id="tabs"></div>
+</div>
+<main id="main"><div class="card">Laden…</div></main>
+<script src="/js/render.js"></script>
+<script src="/js/app.js"></script>
+</body>
+</html>

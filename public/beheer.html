@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Beheer – Jaaroverzicht</title>
+<link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
+<style>
+:root{--ink:#1f2a44;--mut:#6b7488;--line:#e3e6ee;--bg:#f5f6fa;--ac:#4a63b8}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{background:#fff;border-bottom:1px solid var(--line);padding:12px 16px;display:flex;align-items:center;gap:10px}
+header b{font-size:17px}header span{color:var(--mut);font-size:13px}
+header button{margin-left:auto}
+main{max-width:980px;margin:0 auto;padding:16px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+.card h2{margin:0 0 10px;font-size:17px}
+.hint{color:var(--mut);font-size:13px;margin:4px 0 10px}
+label{display:block;font-size:13px;font-weight:600;color:#44506b;margin-bottom:10px}
+input[type=text],input[type=password],select{display:block;width:100%;margin-top:4px;padding:9px 10px;border:1px solid #cfd5e3;border-radius:9px;font:inherit;min-height:40px;background:#fff;color:var(--ink)}
+label.chk{display:flex;gap:8px;align-items:center;font-weight:500}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:600px){.row2{grid-template-columns:1fr}}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+.b{border:1px solid #cfd5e3;background:#fff;color:var(--ink);padding:8px 13px;border-radius:10px;font:inherit;font-weight:600;cursor:pointer;min-height:38px;text-decoration:none;display:inline-flex;align-items:center}
+.b.p{background:var(--ac);border-color:var(--ac);color:#fff}
+.b.d{color:#b3261e;border-color:#e8b9b5}
+.sch{display:grid;grid-template-columns:64px 1fr;gap:14px;align-items:start}
+.sch .lg{width:64px;height:64px;border-radius:10px;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;overflow:hidden;background:#fafbfd;font-weight:700;color:var(--ac);font-size:22px}
+.sch .lg img{max-width:60px;max-height:60px}
+.sch h3{margin:0 0 2px;font-size:16px}
+.meta{color:var(--mut);font-size:13px;margin-bottom:8px}
+.lk{display:grid;grid-template-columns:110px 1fr auto;gap:6px 8px;align-items:center;margin-bottom:6px;font-size:13px}
+.lk input{margin:0;min-height:34px;padding:6px 8px;font-size:13px}
+.lk span{color:var(--mut);font-weight:600}
+@media(max-width:600px){.lk{grid-template-columns:1fr auto}.lk span{grid-column:1/3}}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#1f2a44;color:#fff;padding:10px 16px;border-radius:99px;font-weight:600;font-size:14px;z-index:20}
+.err{color:#b3261e;font-weight:600;font-size:14px;min-height:20px}
+</style>
+</head>
+<body>
+<header><b>Jaaroverzicht</b><span>beheer</span><button class="b" id="uit" hidden>Uitloggen</button></header>
+<main id="main"></main>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const esc = s => String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let tmr;
+function toast(t){ let el = document.querySelector('.toast'); if(el) el.remove(); el = document.createElement('div'); el.className = 'toast'; el.textContent = t; document.body.appendChild(el); clearTimeout(tmr); tmr = setTimeout(()=>el.remove(), 2400); }
+async function api(path, method, body){
+  const r = await fetch('/api/admin'+path, {method:method||'GET', credentials:'same-origin', headers: body?{'content-type':'application/json'}:{}, body: body?JSON.stringify(body):undefined});
+  let d = null; try{ d = await r.json(); }catch(e){}
+  if(!r.ok){ const e = new Error((d&&d.error)||('Fout '+r.status)); e.status = r.status; throw e; }
+  return d;
+}
+async function copyText(t){ try{ await navigator.clipboard.writeText(t); toast('Gekopieerd'); }catch(e){ window.prompt('Kopieer:', t); } }
+const slugify = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/^(bs|obs|cbs|rkbs|pcbs|ikc|kbs)\s+/,'').replace(/&/g,'en').replace(/[^a-z0-9]+/g,'').slice(0,40);
+
+function login(msg){
+  $('uit').hidden = true;
+  $('main').innerHTML = '<div class="card" style="max-width:420px;margin:40px auto"><h2>Inloggen</h2><form id="lf"><label>Wachtwoord<input type="password" id="pw" autocomplete="current-password" autofocus></label><div class="err" id="le">'+esc(msg||'')+'</div><button class="b p" type="submit">Inloggen</button></form></div>';
+  $('lf').onsubmit = async ev=>{
+    ev.preventDefault(); $('le').textContent = '';
+    try{ await api('/login','POST',{password:$('pw').value}); start(); }
+    catch(e){ $('le').textContent = e.message; }
+  };
+}
+let schools = [];
+async function start(){
+  try{ schools = await api('/schools'); }
+  catch(e){ if(e.status===401) return login(); $('main').innerHTML = '<div class="card">'+esc(e.message)+'</div>'; return; }
+  $('uit').hidden = false;
+  draw();
+}
+function fmt(ms){ if(!ms) return 'nog niets ingevuld'; const d = new Date(ms); return 'laatst bijgewerkt '+d.toLocaleDateString('nl-NL',{day:'numeric',month:'long'})+' '+d.toLocaleTimeString('nl-NL',{hour:'2-digit',minute:'2-digit'}); }
+function draw(){
+  const o = location.origin;
+  let h = '<div class="card"><h2>Scholen</h2><p class="hint">Stuur elke school de <b>invul-link</b> (voor collega’s die activiteiten invullen) en de <b>ouderlink</b> (voor de website en nieuwsbrief). Wie de invul-link heeft, kan meeschrijven; met “Nieuwe code” maak je de oude link ongeldig.</p></div>';
+  schools.forEach(s=>{
+    const invul = o+'/invullen/'+s.slug+'#k='+s.code, ouder = o+'/'+s.slug, ics = o+'/'+s.slug+'/agenda.ics';
+    const lg = s.logo ? '<img src="'+esc(s.logo)+'" alt="">' : esc((s.naam||'?').replace(/^(bs|obs|cbs|ikc)\s+/i,'').charAt(0).toUpperCase());
+    h += '<div class="card sch" data-slug="'+esc(s.slug)+'"><div class="lg">'+lg+'</div><div>'+
+      '<h3>'+esc(s.naam)+'</h3><div class="meta">'+s.n+' activiteiten · '+fmt(s.last)+'</div>'+
+      '<div class="lk"><span>Invul-link</span><input type="text" readonly value="'+esc(invul)+'"><button class="b" data-c="'+esc(invul)+'">Kopieer</button></div>'+
+      '<div class="lk"><span>Ouderpagina</span><input type="text" readonly value="'+esc(ouder)+'"><button class="b" data-c="'+esc(ouder)+'">Kopieer</button></div>'+
+      '<div class="lk"><span>Agenda</span><input type="text" readonly value="'+esc(ics)+'"><button class="b" data-c="'+esc(ics)+'">Kopieer</button></div>'+
+      '<div class="btns" style="margin-top:8px"><a class="b p" href="/invullen/'+esc(s.slug)+'#k='+esc(s.code)+'" target="_blank" rel="noopener">Invullen</a><a class="b" href="/'+esc(s.slug)+'" target="_blank" rel="noopener">Ouderpagina</a>'+
+      '<button class="b" data-act="mail">Mail opstellen</button><button class="b" data-act="code">Nieuwe code</button><button class="b d" data-act="del">Verwijderen</button></div>'+
+      '</div></div>';
+  });
+  const opts = schools.map(s=>'<option value="'+esc(s.slug)+'">'+esc(s.naam)+'</option>').join('');
+  h += '<div class="card"><h2>School toevoegen</h2><form id="nf">'+
+    '<div class="row2"><label>Naam van de school<input type="text" id="n-naam" placeholder="bijv. OBS De Regenboog" required></label>'+
+    '<label>Webadres <small style="font-weight:400;color:var(--mut)">(alleen kleine letters en cijfers)</small><input type="text" id="n-slug" placeholder="deregenboog" required pattern="[a-z0-9][a-z0-9-]*[a-z0-9]"></label></div>'+
+    '<p class="hint" id="n-url"></p>'+
+    '<label>Opmaak overnemen van<select id="n-kopie"><option value="">Standaard (handjesrand, kleuren en soorten zoals De Schouw)</option>'+opts+'</select></label>'+
+    '<label class="chk" id="n-logowrap" hidden><input type="checkbox" id="n-logo"> Ook het logo overnemen</label>'+
+    '<div class="err" id="n-err"></div><button class="b p" type="submit">School toevoegen</button></form></div>';
+  $('main').innerHTML = h;
+  document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>copyText(b.dataset.c));
+  document.querySelectorAll('.sch').forEach(card=>{
+    const slug = card.dataset.slug, s = schools.find(x=>x.slug===slug);
+    card.querySelectorAll('[data-act]').forEach(b=>b.onclick=async ()=>{
+      const act = b.dataset.act;
+      if(act==='mail'){
+        const sub = 'Jaaroverzicht '+s.naam;
+        const body = 'Beste collega,\n\nVia deze link kun je activiteiten invullen in het jaaroverzicht van '+s.naam+' (deel hem alleen met collega’s):\n'+o+'/invullen/'+s.slug+'#k='+s.code+'\n\nKlik op een dag in de kalender om iets toe te voegen. Alles wordt meteen opgeslagen en iedereen met de link ziet dezelfde gegevens.\n\nVoor ouders (website en nieuwsbrief):\n'+o+'/'+s.slug+'\n\nAgenda-abonnement voor ouders:\n'+o+'/'+s.slug+'/agenda.ics\n\nMet vriendelijke groet,\n';
+        location.href = 'mailto:?subject='+encodeURIComponent(sub)+'&body='+encodeURIComponent(body);
+        return;
+      }
+      if(!b.dataset.s){ const t0 = b.textContent; b.dataset.s = 1; b.textContent = act==='del' ? 'Echt verwijderen?' : 'Zeker weten?'; setTimeout(()=>{ if(b.isConnected){ b.dataset.s = ''; b.textContent = t0; } }, 3500); return; }
+      try{
+        if(act==='code'){ await api('/schools/'+slug+'/code','POST'); toast('Nieuwe code gemaakt — de oude invul-link werkt niet meer'); }
+        if(act==='del'){
+          const n = prompt('Typ de naam van de school om alles (alle schooljaren en activiteiten) te verwijderen:\n'+s.naam);
+          if(n===null) return;
+          if(n.trim()!==s.naam){ toast('Naam klopt niet, niets verwijderd'); return; }
+          await api('/schools/'+slug,'DELETE'); toast(s.naam+' verwijderd');
+        }
+        start();
+      }catch(e){ toast(e.message); }
+    });
+  });
+  let slugTouched = false;
+  const upd = ()=>{ $('n-url').textContent = $('n-slug').value ? 'Ouderpagina wordt: '+o+'/'+$('n-slug').value : ''; };
+  $('n-naam').oninput = ()=>{ if(!slugTouched){ $('n-slug').value = slugify($('n-naam').value); upd(); } };
+  $('n-slug').oninput = ()=>{ slugTouched = true; $('n-slug').value = $('n-slug').value.toLowerCase().replace(/[^a-z0-9-]/g,''); upd(); };
+  $('n-kopie').onchange = ()=>{ $('n-logowrap').hidden = !$('n-kopie').value; };
+  $('nf').onsubmit = async ev=>{
+    ev.preventDefault(); $('n-err').textContent = '';
+    try{
+      await api('/schools','POST',{naam:$('n-naam').value, slug:$('n-slug').value, kopieVan:$('n-kopie').value, logoMee:$('n-logo').checked});
+      toast('School toegevoegd'); start();
+    }catch(e){ $('n-err').textContent = e.message; }
+  };
+}
+$('uit').onclick = async ()=>{ await api('/logout','POST'); login(); };
+start();
+</script>
+</body>
+</html>

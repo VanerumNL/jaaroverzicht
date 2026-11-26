@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Jaaroverzicht</title>
+<link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Baloo+2:wght@500;700;800&family=Nunito:wght@400;600;800&family=Patrick+Hand&display=swap">
+<style>
+html,body{margin:0}
+[hidden]{display:none!important}
+body{background:#f5f6fa;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#1f2a44;padding-bottom:30px}
+.bar{position:sticky;top:0;z-index:3;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 12px;background:#fff;border-bottom:1px solid #e3e6ee}
+.bar button,.bar a,.bar select{border:1px solid #cfd5e3;background:#fff;border-radius:10px;padding:8px 14px;font:600 14px system-ui,sans-serif;cursor:pointer;color:#1f2a44;text-decoration:none;min-height:38px;display:inline-flex;align-items:center;white-space:nowrap}
+.bar button.on{background:var(--ac,#4a63b8);color:#fff;border-color:var(--ac,#4a63b8)}
+.bar .sp{flex:1}
+.view{display:none;padding:10px 12px;background:#fff;max-width:1320px;margin:12px auto;border-radius:14px}
+.view.on{display:block}
+#posters{display:none}
+.msg{max-width:520px;margin:60px auto;padding:24px;background:#fff;border-radius:14px;border:1px solid #e3e6ee;line-height:1.5}
+.cal{max-width:1320px;margin:0 auto 12px;padding:0 12px;font-size:13px;color:#6b7488}
+.cal a{color:inherit}
+@media print{body{background:#fff;padding:0}.bar,.view,.cal{display:none!important}#posters{display:block!important}}
+</style>
+<style id="jocss"></style>
+</head>
+<body>
+<div class="bar" id="bar" hidden>
+  <button data-v="lijst">Lijst</button><button data-v="kalender">Kalender</button>
+  <select id="jaar" aria-label="Schooljaar" hidden></select>
+  <span class="sp"></span>
+  <a id="agenda" href="#">In je agenda</a>
+  <button id="pdf">PDF / afdrukken</button>
+</div>
+<div class="view" id="v-lijst"></div>
+<div class="view" id="v-kalender"></div>
+<div id="posters"></div>
+<div class="cal" id="calinfo" hidden></div>
+<div id="laden" class="msg">Laden…</div>
+<script src="/js/render.js"></script>
+<script src="/js/ouders.js"></script>
+</body>
+</html>
