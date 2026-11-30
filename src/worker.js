@@ -58,6 +58,7 @@ async function ensureSchema(env) {
     await env.DB.prepare('INSERT OR IGNORE INTO schools (slug, naam, code, settings, created, updated) VALUES (?,?,?,?,?,?)')
       .bind('deschouw', 'BS De Schouw', newCode(), JSON.stringify(st), now, now).run();
   }
+  try { await env.DB.prepare('ALTER TABLE schools ADD COLUMN pw TEXT').run(); } catch (e) { /* bestaat al */ }
   schemaReady = true;
 }
 
@@ -102,9 +103,38 @@ async function getSchool(env, slug) {
   return r;
 }
 async function canEdit(req, env, school) {
-  const code = req.headers.get('x-code') || '';
-  if (code && safeEqual(code, school.code)) return true;
+  if (school.pw) {
+    if (await hasSchoolSession(req, env, school)) return true;
+  } else {
+    const code = req.headers.get('x-code') || '';
+    if (code && safeEqual(code, school.code)) return true;
+  }
   return isAdmin(req, env);
+}
+/* ---------- schoolwachtwoord ---------- */
+const b64 = a => btoa(String.fromCharCode(...new Uint8Array(a)));
+async function pbkdf2(pw, salt) {
+  const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveBits']);
+  return b64(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: Uint8Array.from(atob(salt), c => c.charCodeAt(0)), iterations: 100000 }, k, 256));
+}
+async function hashPw(pw) {
+  const s = new Uint8Array(16); crypto.getRandomValues(s);
+  const salt = b64(s);
+  return 'pbkdf2$' + salt + '$' + (await pbkdf2(pw, salt));
+}
+async function checkPw(pw, stored) {
+  const [, salt, h] = String(stored || '').split('$');
+  if (!salt || !h) return false;
+  return safeEqual(await pbkdf2(pw, salt), h);
+}
+const sessName = slug => 'jo_s_' + slug.replace(/-/g, '_');
+async function hasSchoolSession(req, env, school) {
+  if (!env.ADMIN_PASSWORD) return false;
+  const c = getCookie(req, sessName(school.slug)); if (!c) return false;
+  const [exp, sig] = c.split('.');
+  if (!exp || !sig || Number(exp) < Date.now()) return false;
+  // het wachtwoord-hash zit in de sleutel: nieuw wachtwoord = iedereen uitgelogd
+  return safeEqual(sig, await hmac(env.ADMIN_PASSWORD + '|' + school.pw, 's.' + school.slug + '.' + exp));
 }
 function currentSchoolYear(startMonth) {
   const d = new Date(), m = d.getUTCMonth() + 1, y = d.getUTCFullYear();
@@ -267,11 +297,11 @@ async function api(req, env, parts, url) {
     if (parts[2] === 'me') return json({ ok: true });
     if (parts[2] === 'schools' && !parts[3]) {
       if (method === 'GET') {
-        const r = await env.DB.prepare(`SELECT s.slug, s.naam, s.code, s.updated, s.settings,
+        const r = await env.DB.prepare(`SELECT s.slug, s.naam, s.code, s.pw, s.updated, s.settings,
           (SELECT COUNT(*) FROM events e WHERE e.slug = s.slug) AS n,
           (SELECT MAX(updated) FROM events e WHERE e.slug = s.slug) AS last
           FROM schools s ORDER BY s.naam`).all();
-        return json(r.results.map(x => ({ slug: x.slug, naam: x.naam, code: x.code, n: x.n, last: Math.max(x.last || 0, x.updated), logo: JSON.parse(x.settings).school.logo })));
+        return json(r.results.map(x => ({ slug: x.slug, naam: x.naam, code: x.code, hasPw: !!x.pw, n: x.n, last: Math.max(x.last || 0, x.updated), logo: JSON.parse(x.settings).school.logo })));
       }
       if (method === 'POST') {
         const b = await req.json().catch(() => ({}));
@@ -304,6 +334,14 @@ async function api(req, env, parts, url) {
     if (parts[2] === 'schools' && parts[3]) {
       const school = await getSchool(env, parts[3]);
       if (!school) return fail('School niet gevonden', 404);
+      if (parts[4] === 'pw' && method === 'POST') {
+        const b = await req.json().catch(() => ({}));
+        const pw = typeof b.password === 'string' ? b.password.trim() : '';
+        if (pw && pw.length < 6) return fail('Kies een wachtwoord van minimaal 6 tekens');
+        if (pw.length > 100) return fail('Wachtwoord is te lang');
+        await env.DB.prepare('UPDATE schools SET pw = ?, updated = ? WHERE slug = ?').bind(pw ? await hashPw(pw) : null, Date.now(), school.slug).run();
+        return json({ ok: true, hasPw: !!pw });
+      }
       if (parts[4] === 'code' && method === 'POST') {
         const code = newCode();
         await env.DB.prepare('UPDATE schools SET code = ?, updated = ? WHERE slug = ?').bind(code, Date.now(), school.slug).run();
@@ -335,10 +373,31 @@ async function api(req, env, parts, url) {
   if (parts[1] === 's' && parts[2]) {
     const school = await getSchool(env, parts[2]);
     if (!school) return fail('School niet gevonden', 404);
-    if (!(await canEdit(req, env, school))) return fail('Deze invul-link klopt niet (meer). Vraag de beheerder om de nieuwe link.', 403);
+    if (parts[3] === 'login' && method === 'POST') {
+      if (!school.pw) return fail('Voor deze school is geen wachtwoord nodig');
+      if (!env.ADMIN_PASSWORD) return fail('Inloggen is nog niet ingesteld (ADMIN_PASSWORD ontbreekt).', 500);
+      const b = await req.json().catch(() => ({}));
+      if (!(await checkPw(String(b.password || ''), school.pw))) {
+        await new Promise(r => setTimeout(r, 900));
+        return fail('Wachtwoord klopt niet', 401);
+      }
+      const exp = Date.now() + 30 * 864e5;
+      const val = exp + '.' + (await hmac(env.ADMIN_PASSWORD + '|' + school.pw, 's.' + school.slug + '.' + exp));
+      return json({ ok: true }, 200, { 'set-cookie': `${sessName(school.slug)}=${val}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${30 * 86400}` });
+    }
+    if (parts[3] === 'logout' && method === 'POST') {
+      return json({ ok: true }, 200, { 'set-cookie': `${sessName(school.slug)}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0` });
+    }
+    if (!(await canEdit(req, env, school))) {
+      if (school.pw) return json({ error: 'Log in met het wachtwoord van de school', login: true, naam: school.naam }, 401);
+      return fail('Deze invul-link klopt niet (meer). Vraag de beheerder om de nieuwe link.', 403);
+    }
     if (!parts[3] && method === 'GET') {
       const y = parseInt(url.searchParams.get('jaar'), 10) || 0;
-      return json(await loadState(env, school, y));
+      // eerder gebruikte activiteiten (alle schooljaren) voor de keuzelijst
+      const tr = await env.DB.prepare("SELECT DISTINCT json_extract(data,'$.title') AS t, json_extract(data,'$.type') AS ty, json_extract(data,'$.icon') AS ic FROM events WHERE slug = ? LIMIT 600").bind(school.slug).all();
+      const titels = tr.results.filter(r => r.t || r.ic).map(r => ({ title: r.t || '', type: r.ty || 'activiteit', icon: r.ic || '' }));
+      return json(Object.assign(await loadState(env, school, y), { beveiligd: !!school.pw, titels }));
     }
     if (parts[3] === 'settings' && method === 'PUT') {
       const b = await req.json().catch(() => null);

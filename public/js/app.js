@@ -87,12 +87,15 @@ function defaultState(metActiviteiten){
   };
 }
 
+/* Activiteiten uit het Canva-jaaroverzicht van De Tandem (2024-2025) */
+const TANDEM_VOORBEELD = [{"title": "Zomervakantie", "type": "vakantie", "icon": "", "weekend": true}, {"title": "Herfstvakantie", "type": "vakantie", "icon": "", "weekend": true}, {"title": "Kerstvakantie", "type": "vakantie", "icon": "", "weekend": true}, {"title": "Voorjaarsvakantie", "type": "vakantie", "icon": "", "weekend": true}, {"title": "Meivakantie", "type": "vakantie", "icon": "", "weekend": true}, {"title": "Studiedag (kinderen vrij)", "type": "studiedag", "icon": "", "weekend": false}, {"title": "Goede vrijdag (kinderen vrij)", "type": "studiedag", "icon": "", "weekend": false}, {"title": "2e Paasdag (kinderen vrij)", "type": "studiedag", "icon": "", "weekend": false}, {"title": "Bevrijdingsdag (kinderen vrij)", "type": "studiedag", "icon": "", "weekend": false}, {"title": "2e Pinksterdag (kinderen vrij)", "type": "studiedag", "icon": "", "weekend": false}, {"title": "Start schooljaar", "type": "activiteit", "icon": "", "weekend": false}, {"title": "Kamp groep 8", "type": "activiteit", "icon": "tent", "weekend": false}, {"title": "Week tegen het pesten", "type": "activiteit", "icon": "", "weekend": false}, {"title": "Sponsorloop", "type": "activiteit", "icon": "bal", "weekend": false}, {"title": "Robijndag", "type": "activiteit", "icon": "", "weekend": false}, {"title": "Start Kinderboekenweek", "type": "activiteit", "icon": "boek", "weekend": false}, {"title": "Afsluiting Kinderboekenweek", "type": "activiteit", "icon": "boek", "weekend": false}, {"title": "Week van de mediawijsheid", "type": "activiteit", "icon": "", "weekend": false}, {"title": "Sint in IJsselstein", "type": "activiteit", "icon": "", "weekend": false}, {"title": "Schoenzetavond", "type": "activiteit", "icon": "", "weekend": false}, {"title": "Sinterklaasviering", "type": "activiteit", "icon": "sint", "weekend": false}, {"title": "Kerstviering", "type": "activiteit", "icon": "kerst", "weekend": false}, {"title": "Daltonmiddag", "type": "activiteit", "icon": "", "weekend": false}, {"title": "Tandemfestival", "type": "activiteit", "icon": "feest", "weekend": false}, {"title": "Projectweek", "type": "activiteit", "icon": "", "weekend": false}, {"title": "Lentekriebels", "type": "activiteit", "icon": "", "weekend": false}, {"title": "Koningsspelen", "type": "activiteit", "icon": "kroon", "weekend": false}, {"title": "Moederdag", "type": "activiteit", "icon": "", "weekend": false}, {"title": "Vaderdag", "type": "activiteit", "icon": "", "weekend": false}, {"title": "Schoolreis", "type": "activiteit", "icon": "bus", "weekend": false}, {"title": "Musical groep 8", "type": "activiteit", "icon": "muziek", "weekend": false}, {"title": "Afscheid groep 8 (14.00 uur)", "type": "activiteit", "icon": "", "weekend": false}, {"title": "Afscheid groep 1 t/m 7 (14.00 uur)", "type": "activiteit", "icon": "", "weekend": false}, {"title": "Wisseldag", "type": "activiteit", "icon": "", "weekend": false}, {"title": "Startgesprekken", "type": "gesprek", "icon": "", "weekend": false}, {"title": "Rapportgesprekken", "type": "gesprek", "icon": "", "weekend": false}, {"title": "Gesprekscyclus", "type": "gesprek", "icon": "", "weekend": false}, {"title": "Informatie-avond", "type": "info", "icon": "", "weekend": false}, {"title": "Inloopochtend", "type": "info", "icon": "", "weekend": false}, {"title": "Rapport mee", "type": "bijzonder", "icon": "", "weekend": false}, {"title": "Schoolfotograaf", "type": "bijzonder", "icon": "camera", "weekend": false}, {"title": "Ontruimingsoefening", "type": "bijzonder", "icon": "", "weekend": false}, {"title": "Dalton", "type": "bijzonder", "icon": "", "weekend": false}, {"title": "Daltonvisitatie", "type": "bijzonder", "icon": "", "weekend": false}, {"title": "Overdracht", "type": "bijzonder", "icon": "", "weekend": false}, {"title": "1e observatiecyclus", "type": "bijzonder", "icon": "", "weekend": false}, {"title": "2e observatiecyclus", "type": "bijzonder", "icon": "", "weekend": false}, {"title": "Groepsbesprekingen", "type": "bijzonder", "icon": "", "weekend": false}, {"title": "Schoolbespreking", "type": "bijzonder", "icon": "", "weekend": false}, {"title": "Zingen", "type": "bijzonder", "icon": "", "weekend": false}, {"title": "MR", "type": "bijzonder", "icon": "", "weekend": false}, {"title": "GMR", "type": "bijzonder", "icon": "", "weekend": false}, {"title": "LTK", "type": "bijzonder", "icon": "", "weekend": false}, {"title": "LTL", "type": "bijzonder", "icon": "", "weekend": false}, {"title": "IBDO", "type": "bijzonder", "icon": "", "weekend": false}, {"title": "DO", "type": "bijzonder", "icon": "", "weekend": false}, {"title": "Snelbinder", "type": "bijzonder", "icon": "", "weekend": false}, {"title": "Intervisie", "type": "bijzonder", "icon": "", "weekend": false}, {"title": "LIB M", "type": "bijzonder", "icon": "", "weekend": false}, {"title": "LIB E", "type": "bijzonder", "icon": "", "weekend": false}];
 let _voorbeeld = null;
 function suggesties(){
   if(!_voorbeeld) _voorbeeld = defaultState(true).events;
   const seen = {}, out = [];
   const eigen = /schouw/i.test(S.school.naam);
-  _voorbeeld.filter(e=>eigen || !/schouw|trinamiek/i.test(e.title||'')).concat(S.events).forEach(e=>{
+  const basis = /tandem/i.test(S.school.naam) ? TANDEM_VOORBEELD : _voorbeeld.filter(e=>eigen || !/schouw|trinamiek/i.test(e.title||''));
+  S.events.concat(TITELS, basis).forEach(e=>{
     if(!e.title && !e.icon) return;
     const k = (e.title||'').toLowerCase()+'|'+e.icon;
     if(seen[k]) return; seen[k] = 1;
@@ -127,7 +130,7 @@ let CODE = '';
   if(m){ CODE = m[1]; try{ localStorage.setItem(key, CODE); }catch(e){} }
   else { try{ CODE = localStorage.getItem(key) || ''; }catch(e){} if(CODE) history.replaceState(null, '', location.pathname+'#k='+CODE); }
 })();
-let S = null, YEARS = [], snap = null, saveT = null, busy = false, again = false, failT = null;
+let TITELS = [], BEVEILIGD = false, S = null, YEARS = [], snap = null, saveT = null, busy = false, again = false, failT = null;
 function setHands(t){ t.decoMode = 'beeld'; t.decoTop = DECO_TOP_DS; t.decoBot = DECO_BOT_DS; t.decoTile = false; }
 async function apiCall(path, method, body){
   const r = await fetch('/api/s/'+encodeURIComponent(SLUG)+path, {
@@ -136,13 +139,13 @@ async function apiCall(path, method, body){
     body: body ? JSON.stringify(body) : undefined
   });
   let data = null; try{ data = await r.json(); }catch(e){}
-  if(!r.ok){ const err = new Error((data && data.error) || 'Fout '+r.status); err.status = r.status; throw err; }
+  if(!r.ok){ const err = new Error((data && data.error) || 'Fout '+r.status); err.status = r.status; err.data = data; throw err; }
   return data;
 }
 const normE = e => ({id:e.id, start:e.start, end:e.end||'', title:e.title||'', type:e.type, icon:e.icon||'', weekend:!!e.weekend});
 const settingsOf = S => ({school:{naam:S.school.naam, titel:S.school.titel, startMonth:S.school.startMonth, slogan:S.school.slogan||'', logo:S.school.logo||'', regio:S.school.regio||'midden'}, theme:S.theme, types:S.types, iconTekst:S.iconTekst||{}});
 function setFromServer(st){
-  const set = st.settings;
+  const set = st.settings; BEVEILIGD = !!st.beveiligd; if(st.titels) TITELS = st.titels;
   S = {v:1, school:Object.assign({}, set.school, {startYear: st.jaar}), theme:set.theme, types:set.types, iconTekst:set.iconTekst||{}, marks:st.marks, events:st.events.map(normE)};
   YEARS = st.years.slice(); if(YEARS.indexOf(st.jaar)<0) YEARS.push(st.jaar);
   snap = {y: st.jaar, ev: new Map(S.events.map(e=>[e.id, JSON.stringify(e)])), marks: JSON.stringify(S.marks), set: JSON.stringify(settingsOf(S))};
@@ -181,6 +184,7 @@ async function flush(){
     status('Opgeslagen', 'ok');
   }catch(e){
     if(e.status===403){ noAccess(e.message); return; }
+    if(e.status===401 && e.data && e.data.login){ status('Niet opgeslagen — opnieuw inloggen', 'err'); showLogin(e.data.naam, true); return; }
     status('Niet opgeslagen — opnieuw proberen…', 'err');
     if(e.status===413) toast(e.message);
     failT = setTimeout(flush, 5000);
@@ -199,7 +203,7 @@ async function pull(force){
     setFromServer(st);
     const after = JSON.stringify([snap.set, snap.marks, Array.from(snap.ev.entries()).sort()]);
     return before !== after;
-  }catch(e){ if(e.status===403) noAccess(e.message); return false; }
+  }catch(e){ if(e.status===403) noAccess(e.message); if(e.status===401 && e.data && e.data.login) showLogin(e.data.naam, true); return false; }
 }
 setInterval(async ()=>{
   if(document.visibilityState!=='visible' || tab!=='overzicht' || dayOpen || !S) return;
@@ -219,6 +223,28 @@ function drawYears(){
   sel.innerHTML = ys.map(y=>'<option value="'+y+'"'+(y===S.school.startYear?' selected':'')+'>'+lab(y)+'</option>').join('');
   sel.onchange = ()=>switchYear(parseInt(sel.value,10));
   const ol = $('ouderlink'); if(ol) ol.href = '/'+SLUG+'?jaar='+S.school.startYear;
+}
+function showLogin(naam, opnieuw){
+  if($('loginov')) return;
+  const ov = document.createElement('div'); ov.className = 'ov'; ov.id = 'loginov'; ov.style.alignItems = 'center';
+  ov.innerHTML = '<form class="dlg" id="lgf" style="border-radius:16px;max-width:400px">'+
+    '<h2 style="margin:0 0 4px;font-size:19px">'+esc(naam || 'Jaaroverzicht')+'</h2>'+
+    '<p class="hint">'+(opnieuw ? 'Je bent uitgelogd. Log opnieuw in; je laatste wijziging wordt daarna alsnog opgeslagen.' : 'Log in met het wachtwoord van de school om het jaaroverzicht in te vullen.')+'</p>'+
+    '<label>Wachtwoord<input type="password" id="lgpw" autocomplete="current-password" style="display:block;width:100%;margin-top:4px;padding:9px 10px;border:1px solid #cfd5e3;border-radius:9px;font:inherit;min-height:40px"></label>'+
+    '<div id="lgerr" style="color:#b3261e;font-weight:600;font-size:14px;min-height:20px;margin-bottom:6px"></div>'+
+    '<button class="b p" type="submit" style="width:100%">Inloggen</button>'+
+    '<p class="hint" style="margin-top:12px">Wachtwoord vergeten? Vraag het aan de beheerder van het jaaroverzicht.</p></form>';
+  document.body.appendChild(ov);
+  setTimeout(()=>$('lgpw').focus(), 50);
+  $('lgf').onsubmit = async ev=>{
+    ev.preventDefault(); $('lgerr').textContent = '';
+    const btn = ev.target.querySelector('button'); btn.disabled = true;
+    try{
+      await apiCall('/login', 'POST', {password: $('lgpw').value});
+      ov.remove();
+      if(S){ flush(); } else { start(); }
+    }catch(e){ $('lgerr').textContent = e.message; btn.disabled = false; $('lgpw').select(); }
+  };
 }
 function noAccess(msg){
   document.body.innerHTML = '<div style="max-width:520px;margin:60px auto;padding:24px;background:#fff;border-radius:14px;border:1px solid #e3e6ee;font:16px/1.5 system-ui,sans-serif;color:#1f2a44"><h2 style="margin-top:0">Geen toegang</h2><p>'+esc(msg||'Deze invul-link klopt niet.')+'</p><p style="color:#6b7488">Vraag de beheerder om de invul-link van je school.</p></div>';
@@ -616,7 +642,7 @@ async function copyText(t, ok){
 function tExport(m){
   const base = location.origin, y = S.school.startYear;
   const ouder = base+'/'+SLUG, ics = base+'/'+SLUG+'/agenda.ics', webcal = ics.replace(/^https?:/, 'webcal:');
-  const invul = base+'/invullen/'+SLUG+'#k='+CODE;
+  const invul = base+'/invullen/'+SLUG+(BEVEILIGD ? '' : '#k='+CODE);
   const iframe = '<iframe src="'+ouder+'" style="width:100%;height:900px;border:0" title="'+esc(S.school.naam)+' – jaaroverzicht"></iframe>';
   const row = (lbl, val, id, extra)=>'<label>'+lbl+'<div style="display:flex;gap:8px;margin-top:4px"><input type="text" readonly value="'+esc(val)+'" style="margin:0"><button class="b" data-copy="'+id+'">Kopieer</button>'+(extra||'')+'</div></label>';
   m.innerHTML =
@@ -626,12 +652,13 @@ function tExport(m){
   '<div class="card"><h2>PDF om te printen (A3 liggend)</h2><p class="hint">Opent de poster van '+yearLabel(S)+' en het afdrukvenster. Kies <b>Opslaan als PDF</b>, papier A3 liggend, “Geen marges” en “Achtergrondafbeeldingen”.</p><div class="btns"><a class="b p" style="text-decoration:none;display:inline-flex;align-items:center" target="_blank" rel="noopener" href="/'+esc(SLUG)+'?jaar='+y+'&print=1">PDF / afdrukken</a></div></div>'+
   '<div class="card"><h2>Agenda voor ouders</h2><p class="hint">Ouders kunnen zich abonneren; nieuwe activiteiten verschijnen dan vanzelf in hun agenda (iPhone, Android, Outlook, Google).</p>'+
     row('Agenda-link', ics, 'ics', '<a class="b" href="'+esc(webcal)+'" style="text-decoration:none;display:inline-flex;align-items:center">Abonneren</a>')+'</div>'+
-  '<div class="card"><h2>Invul-link voor collega’s</h2><p class="hint">Met deze link kan iedereen van de school meeschrijven. Deel hem alleen met collega’s.</p>'+row('Link', invul, 'invul')+'</div>'+
+  '<div class="card"><h2>Invul-link voor collega’s</h2><p class="hint">'+(BEVEILIGD ? 'Collega’s openen deze link en loggen in met het wachtwoord van de school (dat krijgen ze van de beheerder).' : 'Met deze link kan iedereen van de school meeschrijven. Deel hem alleen met collega’s.')+'</p>'+row('Link', invul, 'invul')+(BEVEILIGD ? '<div class="btns"><button class="b" id="x-uit">Uitloggen op dit apparaat</button></div>' : '')+'</div>'+
   '<div class="card"><h2>Back-up</h2><p class="hint">Een kopie van dit schooljaar als bestand. Terugzetten vervangt alle activiteiten van het schooljaar in het bestand (ook een back-up uit de oude jaaroverzicht-maker).</p><div class="btns"><button class="b" id="x-json">Back-up downloaden</button><label class="b" style="margin:0;display:inline-flex;align-items:center;cursor:pointer">Back-up terugzetten<input type="file" id="x-in" accept=".json,application/json" style="display:none"></label></div></div>'+
   '<div class="card"><h2>Schooljaar leegmaken</h2><p class="hint">Haalt alle activiteiten van '+yearLabel(S)+' weg. Maak eerst een back-up.</p><div class="btns"><button class="b d" id="x-wis">Alle activiteiten van '+yearLabel(S)+' wissen</button></div></div>';
   const vals = {ouder:ouder, ics:ics, invul:invul, iframe:iframe};
   m.querySelectorAll('[data-copy]').forEach(b=>b.onclick=()=>copyText(vals[b.dataset.copy]));
   $('x-json').onclick = ()=>saveFile(fname('json'), JSON.stringify(S));
+  if($('x-uit')) $('x-uit').onclick = async ()=>{ clearTimeout(saveT); await flush(); try{ await apiCall('/logout','POST'); }catch(e){} location.reload(); };
   $('x-in').onchange = ev=>{
     const f = ev.target.files[0]; if(!f) return;
     const r = new FileReader();
@@ -659,11 +686,12 @@ function tExport(m){
 }
 
 /* ====== Start ====== */
-(async ()=>{
+async function start(){
   if(!SLUG){ noAccess('Er staat geen school in de link.'); return; }
   try{ setFromServer(await apiCall('')); }
-  catch(e){ if(e.status===403 || e.status===404){ noAccess(e.message); } else { document.getElementById('main').innerHTML = '<div class="card">Laden lukt niet: '+esc(e.message)+'. Probeer het later opnieuw.</div>'; } return; }
+  catch(e){ if(e.status===401 && e.data && e.data.login){ $('main').innerHTML = ''; showLogin(e.data.naam); } else if(e.status===403 || e.status===404){ noAccess(e.message); } else { document.getElementById('main').innerHTML = '<div class="card">Laden lukt niet: '+esc(e.message)+'. Probeer het later opnieuw.</div>'; } return; }
   document.title = S.school.naam+' – jaaroverzicht invullen';
   status('Opgeslagen', 'ok');
   show();
-})();
+}
+start();

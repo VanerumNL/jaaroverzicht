@@ -67,6 +67,8 @@ function login(msg){
   };
 }
 let schools = [];
+const pwNu = {}; // wachtwoorden die in deze sessie zijn ingesteld (alleen hier zichtbaar)
+function maakWachtwoord(){ const w = ['zon','maan','ster','boom','vis','uil','vos','beer','wolk','roos','appel','kers','zee','berg','tulp','eend']; const a = new Uint32Array(3); crypto.getRandomValues(a); return w[a[0]%w.length]+'-'+w[a[1]%w.length]+'-'+(10+a[2]%90); }
 async function start(){
   try{ schools = await api('/schools'); }
   catch(e){ if(e.status===401) return login(); $('main').innerHTML = '<div class="card">'+esc(e.message)+'</div>'; return; }
@@ -76,17 +78,19 @@ async function start(){
 function fmt(ms){ if(!ms) return 'nog niets ingevuld'; const d = new Date(ms); return 'laatst bijgewerkt '+d.toLocaleDateString('nl-NL',{day:'numeric',month:'long'})+' '+d.toLocaleTimeString('nl-NL',{hour:'2-digit',minute:'2-digit'}); }
 function draw(){
   const o = location.origin;
-  let h = '<div class="card"><h2>Scholen</h2><p class="hint">Stuur elke school de <b>invul-link</b> (voor collega’s die activiteiten invullen) en de <b>ouderlink</b> (voor de website en nieuwsbrief). Wie de invul-link heeft, kan meeschrijven; met “Nieuwe code” maak je de oude link ongeldig.</p></div>';
+  let h = '<div class="card"><h2>Scholen</h2><p class="hint">Stuur elke school de <b>invul-link</b> (voor collega’s die activiteiten invullen) en de <b>ouderlink</b> (voor de website en nieuwsbrief). Met een <b>wachtwoord</b> moeten collega’s eerst inloggen; het wachtwoord zie je alleen direct na het instellen, kopieer het dan meteen.</p></div>';
   schools.forEach(s=>{
-    const invul = o+'/invullen/'+s.slug+'#k='+s.code, ouder = o+'/'+s.slug, ics = o+'/'+s.slug+'/agenda.ics';
+    const invul = o+'/invullen/'+s.slug+(s.hasPw ? '' : '#k='+s.code), ouder = o+'/'+s.slug, ics = o+'/'+s.slug+'/agenda.ics';
     const lg = s.logo ? '<img src="'+esc(s.logo)+'" alt="">' : esc((s.naam||'?').replace(/^(bs|obs|cbs|ikc)\s+/i,'').charAt(0).toUpperCase());
     h += '<div class="card sch" data-slug="'+esc(s.slug)+'"><div class="lg">'+lg+'</div><div>'+
       '<h3>'+esc(s.naam)+'</h3><div class="meta">'+s.n+' activiteiten · '+fmt(s.last)+'</div>'+
       '<div class="lk"><span>Invul-link</span><input type="text" readonly value="'+esc(invul)+'"><button class="b" data-c="'+esc(invul)+'">Kopieer</button></div>'+
       '<div class="lk"><span>Ouderpagina</span><input type="text" readonly value="'+esc(ouder)+'"><button class="b" data-c="'+esc(ouder)+'">Kopieer</button></div>'+
       '<div class="lk"><span>Agenda</span><input type="text" readonly value="'+esc(ics)+'"><button class="b" data-c="'+esc(ics)+'">Kopieer</button></div>'+
+      '<div class="lk"><span>Wachtwoord</span>'+(pwNu[s.slug] ? '<input type="text" readonly value="'+esc(pwNu[s.slug])+'"><button class="b" data-c="'+esc(pwNu[s.slug])+'">Kopieer</button>' : '<div style="font-size:13px;color:'+(s.hasPw?'#2e9a3e':'#b26a00')+';font-weight:600">'+(s.hasPw ? '✓ Ingesteld — collega’s loggen in met het schoolwachtwoord' : 'Geen — iedereen met de invul-link kan invullen')+'</div><span></span>')+'</div>'+
+      '<div class="pwf" hidden><div class="lk"><span>Nieuw wachtwoord</span><input type="text" class="pwin" autocomplete="off"><button class="b p" data-act="pwsave">Opslaan</button></div><p class="hint" style="margin:0 0 8px">Minimaal 6 tekens. Iedereen die nu is ingelogd, moet daarna opnieuw inloggen.'+(s.hasPw ? ' <a href="#" data-act="pwoff">Wachtwoord uitzetten</a>' : '')+'</p></div>'+
       '<div class="btns" style="margin-top:8px"><a class="b p" href="/invullen/'+esc(s.slug)+'#k='+esc(s.code)+'" target="_blank" rel="noopener">Invullen</a><a class="b" href="/'+esc(s.slug)+'" target="_blank" rel="noopener">Ouderpagina</a>'+
-      '<button class="b" data-act="mail">Mail opstellen</button><button class="b" data-act="code">Nieuwe code</button><button class="b d" data-act="del">Verwijderen</button></div>'+
+      '<button class="b" data-act="mail">Mail opstellen</button><button class="b" data-act="pw">'+(s.hasPw ? 'Wachtwoord wijzigen' : 'Wachtwoord instellen')+'</button>'+(s.hasPw ? '' : '<button class="b" data-act="code">Nieuwe code</button>')+'<button class="b d" data-act="del">Verwijderen</button></div>'+
       '</div></div>';
   });
   const opts = schools.map(s=>'<option value="'+esc(s.slug)+'">'+esc(s.naam)+'</option>').join('');
@@ -101,12 +105,21 @@ function draw(){
   document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>copyText(b.dataset.c));
   document.querySelectorAll('.sch').forEach(card=>{
     const slug = card.dataset.slug, s = schools.find(x=>x.slug===slug);
-    card.querySelectorAll('[data-act]').forEach(b=>b.onclick=async ()=>{
+    card.querySelectorAll('[data-act]').forEach(b=>b.onclick=async (ev)=>{ if(ev) ev.preventDefault();
       const act = b.dataset.act;
       if(act==='mail'){
         const sub = 'Jaaroverzicht '+s.naam;
-        const body = 'Beste collega,\n\nVia deze link kun je activiteiten invullen in het jaaroverzicht van '+s.naam+' (deel hem alleen met collega’s):\n'+o+'/invullen/'+s.slug+'#k='+s.code+'\n\nKlik op een dag in de kalender om iets toe te voegen. Alles wordt meteen opgeslagen en iedereen met de link ziet dezelfde gegevens.\n\nVoor ouders (website en nieuwsbrief):\n'+o+'/'+s.slug+'\n\nAgenda-abonnement voor ouders:\n'+o+'/'+s.slug+'/agenda.ics\n\nMet vriendelijke groet,\n';
+        const pwRegel = s.hasPw ? '\nWachtwoord: '+(pwNu[s.slug] || '(krijg je apart van mij)')+'\n' : '';
+        const body = 'Beste collega,\n\nVia deze link kun je activiteiten invullen in het jaaroverzicht van '+s.naam+' (deel hem alleen met collega’s):\n'+o+'/invullen/'+s.slug+(s.hasPw ? '' : '#k='+s.code)+'\n'+pwRegel+'\nKlik op een dag in de kalender om iets toe te voegen. Alles wordt meteen opgeslagen en iedereen met de link ziet dezelfde gegevens.\n\nVoor ouders (website en nieuwsbrief):\n'+o+'/'+s.slug+'\n\nAgenda-abonnement voor ouders:\n'+o+'/'+s.slug+'/agenda.ics\n\nMet vriendelijke groet,\n';
         location.href = 'mailto:?subject='+encodeURIComponent(sub)+'&body='+encodeURIComponent(body);
+        return;
+      }
+      if(act==='pw'){ const f = card.querySelector('.pwf'); f.hidden = !f.hidden; if(!f.hidden){ const i = card.querySelector('.pwin'); i.value = maakWachtwoord(); i.select(); } return; }
+      if(act==='pwsave' || act==='pwoff'){
+        const pw = act==='pwoff' ? '' : card.querySelector('.pwin').value.trim();
+        if(act==='pwoff' && !confirm('Wachtwoord uitzetten? Dan kan iedereen met de invul-link (met code) weer invullen.')) return;
+        try{ await api('/schools/'+slug+'/pw','POST',{password:pw}); if(pw){ pwNu[slug] = pw; toast('Wachtwoord ingesteld'); } else { delete pwNu[slug]; toast('Wachtwoord uitgezet'); } start(); }
+        catch(e){ toast(e.message); }
         return;
       }
       if(!b.dataset.s){ const t0 = b.textContent; b.dataset.s = 1; b.textContent = act==='del' ? 'Echt verwijderen?' : 'Zeker weten?'; setTimeout(()=>{ if(b.isConnected){ b.dataset.s = ''; b.textContent = t0; } }, 3500); return; }
