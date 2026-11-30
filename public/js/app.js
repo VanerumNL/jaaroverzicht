@@ -170,7 +170,7 @@ async function flush(){
     if(setNow !== snap.set){
       const res = await apiCall('/settings', 'PUT', JSON.parse(setNow));
       // logo/rand komen terug als webadres in plaats van als afbeelding-in-tekst
-      S.school.logo = res.settings.school.logo; S.theme.decoTop = res.settings.theme.decoTop; S.theme.decoBot = res.settings.theme.decoBot;
+      S.school.logo = res.settings.school.logo; S.theme.decoTop = res.settings.theme.decoTop; S.theme.decoBot = res.settings.theme.decoBot; S.theme.bgImg = res.settings.theme.bgImg; S.theme.fgImg = res.settings.theme.fgImg;
       snap.set = setNow === JSON.stringify(settingsOf(S)) ? setNow : JSON.stringify(settingsOf(S));
     }
     const ups = [], cur = new Set();
@@ -545,8 +545,11 @@ function tSchool(m){
   (s.logo?'<img class="logoprev" src="'+s.logo+'" alt="Logo">':'')+'<div class="btns">'+(s.logo!==LOGO_DS && /schouw/i.test(s.naam)?'<button class="b" id="s-dslogo">Logo van De Schouw gebruiken</button>':'')+(s.logo?'<button class="b" id="s-nologo">Logo verwijderen</button>':'')+'</div></div>'+
   '<div class="card"><h2>Uiterlijk</h2>'+
   '<div class="row2"><label>Lettertype<select id="t-font">'+Object.keys(FONTS).map(f=>'<option>'+f+'</option>').join('')+'</select></label><label>Kleur titel<input type="color" id="t-acc"></label></div>'+
+  '<label class="chk"><input type="checkbox" id="t-ac2on"> Andere titelkleur op pagina 2 (feb–jul)</label><div id="t-ac2w" style="max-width:50%"><label>Kleur titel pagina 2<input type="color" id="t-ac2"></label></div>'+
   '<div class="row2"><label>Kleur zaterdag<input type="color" id="t-sat"></label><label>Kleur zondag<input type="color" id="t-sun"></label></div>'+
   '<label>Versiering van de poster<select id="t-dm"><option value="beeld">Handjesrand (of eigen afbeelding)</option><option value="blad">Bloemblaadjes in eigen kleuren</option><option value="geen">Geen versiering</option></select></label><div id="t-dx"></div></div>'+
+  '<div class="card"><h2>Achtergrond en voorgrond (zoals in Canva)</h2><p class="hint">Voor een eigen ontwerp, zoals de fiets op de achtergrond en “samen op weg” in de hoek. Gebruik een afbeelding van een <b>hele A3-pagina</b>: dan komt alles op precies dezelfde plek als in Canva. In Canva: dupliceer de pagina, haal alles weg behalve wat je wilt houden, en download als PNG met <b>transparante achtergrond</b>.</p>'+
+  '<div id="t-lay"></div></div>'+
   '<div class="card"><h2>Soorten activiteiten</h2><p class="hint">Elke soort heeft een eigen tekstkleur. Met een achtergrondkleur wordt de hele dag gekleurd (zoals vakanties).</p><div id="ty"></div><div class="btns"><button class="b" id="ty-add">+ Nieuwe soort</button></div></div>'+
   '<div class="card"><h2>Gouden en zilveren weken</h2><p class="hint">Optioneel. De dagen krijgen een gouden of zilveren cirkel om het cijfer. Leeg laten om uit te zetten.</p>'+
   '<div class="row2"><label>Gouden weken van<input type="date" id="m-g1"></label><label>tot en met<input type="date" id="m-g2"></label></div>'+
@@ -599,6 +602,38 @@ function tSchool(m){
     $('t-hands').onclick = ()=>{ setHands(t); save(); $('t-dm').value = 'beeld'; drawDx(); toast('Handjesrand teruggezet'); };
   }
   bind('t-dm', el=>el.value = t.decoMode || 'beeld', el=>t.decoMode = el.value, drawDx);
+  /* tweede titelkleur */
+  const ac2 = ()=>{ $('t-ac2w').hidden = !t.accent2; };
+  $('t-ac2on').checked = !!t.accent2; $('t-ac2').value = t.accent2 || '#3d55a8'; ac2();
+  $('t-ac2on').onchange = ()=>{ t.accent2 = $('t-ac2on').checked ? $('t-ac2').value : ''; save(); ac2(); };
+  $('t-ac2').oninput = ()=>{ if($('t-ac2on').checked){ t.accent2 = $('t-ac2').value; save(); } };
+  /* achtergrond- en voorgrondpagina */
+  function drawLay(){
+    const one = (k, lbl, hint)=>'<div style="margin-bottom:12px"><label>'+lbl+' <small>'+hint+'</small><input type="file" accept="image/png,image/jpeg,image/webp" data-lay="'+k+'" style="margin-top:4px"></label>'+
+      (t[k] ? '<img class="logoprev" src="'+esc(t[k])+'" alt="" style="max-height:110px;background:repeating-conic-gradient(#eee 0 25%,#fff 0 50%) 0 0/16px 16px"><div class="btns"><button class="b" data-layoff="'+k+'">Weghalen</button></div>' : '')+'</div>';
+    $('t-lay').innerHTML = one('bgImg', 'Achtergrond', '(achter de kalender, bijv. de fiets)') +
+      (t.bgImg ? '<label>Zichtbaarheid achtergrond <small>('+Math.round((t.bgOpacity==null?1:t.bgOpacity)*100)+'%)</small><input type="range" id="t-bgo" min="10" max="100" step="5" value="'+Math.round((t.bgOpacity==null?1:t.bgOpacity)*100)+'" style="width:100%"></label>' : '') +
+      one('fgImg', 'Voorgrond', '(bovenop, bijv. “samen op weg” in de hoek; transparante PNG)');
+    $('t-lay').querySelectorAll('[data-lay]').forEach(inp=>inp.onchange = ev=>{
+      const f = ev.target.files[0], k = inp.dataset.lay; if(!f) return;
+      readFile(f, url=>{
+        const im = new Image();
+        im.onload = ()=>{
+          const r = im.width/im.height;
+          if(r<1.3 || r>1.55) toast('Let op: dit is geen hele A3-pagina, hij wordt uitgerekt');
+          const w = Math.min(2400, im.width), c = document.createElement('canvas'); c.width = w; c.height = Math.round(w/r);
+          c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+          t[k] = c.toDataURL('image/png'); if(k==='bgImg' && t.bgOpacity==null) t.bgOpacity = 1;
+          save(); drawLay(); toast('Opgeslagen');
+        };
+        im.onerror = ()=>toast('Dit bestand lukt niet');
+        im.src = url;
+      });
+    });
+    $('t-lay').querySelectorAll('[data-layoff]').forEach(b=>b.onclick = ()=>{ t[b.dataset.layoff] = ''; save(); drawLay(); });
+    if($('t-bgo')) $('t-bgo').oninput = ev=>{ t.bgOpacity = ev.target.value/100; ev.target.previousSibling && 0; save(); };
+  }
+  drawLay();
   drawDx();
   // soorten
   const drawTy = ()=>{

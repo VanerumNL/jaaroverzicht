@@ -13,7 +13,7 @@ const RESERVED = new Set(['api', 'img', 'js', 'css', 'beheer', 'invullen', 'favi
 const ICON_KEYS = ['koffie', 'boek', 'camera', 'kroon', 'ei', 'masker', 'sint', 'kerst', 'feest', 'bal', 'bus', 'tent', 'muziek', 'ster', 'hart', 'vlag'];
 const ICON_CHARS = { koffie: '☕', boek: '📖', camera: '📷', kroon: '👑', ei: '🐣', masker: '🎭', sint: '🎅', kerst: '🎄', feest: '🎉', bal: '⚽', bus: '🚌', tent: '⛺', muziek: '🎵', ster: '⭐', hart: '❤️', vlag: '🚩' };
 const FONTS = ['Fredoka', 'Baloo 2', 'Nunito', 'Patrick Hand'];
-const IMG_KEYS = ['logo', 'decoTop', 'decoBot'];
+const IMG_KEYS = ['logo', 'decoTop', 'decoBot', 'bgImg', 'fgImg'];
 
 /* ---------- standaardinstellingen (De Schouw als basis) ---------- */
 function templateSettings(naam) {
@@ -73,6 +73,12 @@ async function ensureSchema(env) {
         .bind('detandem', 'De Tandem', newCode(), JSON.stringify(st), now, now),
       env.DB.prepare("INSERT OR REPLACE INTO meta (k, v) VALUES ('seed_tandem', ?)").bind(String(now))
     ]);
+  }
+  // Eenmalig: De Tandem blauwe titel op pagina 2 (zoals in Canva), alleen als die nog niet is ingesteld
+  if (!(await env.DB.prepare("SELECT v FROM meta WHERE k = 'tandem_ac2'").first('v'))) {
+    const t = await env.DB.prepare("SELECT settings FROM schools WHERE slug = 'detandem'").first('settings');
+    if (t) { const st = JSON.parse(t); if (!st.theme.accent2) { st.theme.accent2 = '#4a63b8'; await env.DB.prepare("UPDATE schools SET settings = ? WHERE slug = 'detandem'").bind(JSON.stringify(st)).run(); } }
+    await env.DB.prepare("INSERT OR REPLACE INTO meta (k, v) VALUES ('tandem_ac2', '1')").run();
   }
   schemaReady = true;
 }
@@ -178,7 +184,7 @@ function cleanImgRef(v, slug, fallback) {
   if (v === '') return '';
   if (typeof v !== 'string') return fallback;
   if (/^\/img\/(schouw-logo|rand-boven|rand-onder)\.png$/.test(v)) return v;
-  if (v.startsWith('/img/s/' + slug + '/') && /^\/img\/s\/[a-z0-9-]+\/(logo|decoTop|decoBot)\?v=\d+$/.test(v)) return v;
+  if (v.startsWith('/img/s/' + slug + '/') && /^\/img\/s\/[a-z0-9-]+\/(logo|decoTop|decoBot|bgImg|fgImg)\?v=\d+$/.test(v)) return v;
   return fallback;
 }
 function cleanSettings(s, slug, prev) {
@@ -201,6 +207,9 @@ function cleanSettings(s, slug, prev) {
       decoTop: cleanImgRef(th.decoTop, slug, p.theme.decoTop || t.theme.decoTop),
       decoBot: cleanImgRef(th.decoBot, slug, p.theme.decoBot || t.theme.decoBot),
       seed: Math.abs(parseInt(th.seed, 10) || 0) % 100000,
+      accent2: isColor(th.accent2) ? th.accent2 : '',
+      bgImg: cleanImgRef(th.bgImg, slug, p.theme.bgImg || ''), fgImg: cleanImgRef(th.fgImg, slug, p.theme.fgImg || ''),
+      bgOpacity: Math.min(1, Math.max(0.1, Number(th.bgOpacity) || 1)),
       palette: (Array.isArray(th.palette) ? th.palette : t.theme.palette).filter(isColor).slice(0, 12)
     },
     types: {}, iconTekst: {}
@@ -217,7 +226,7 @@ function cleanSettings(s, slug, prev) {
 }
 /* Afbeeldingen die als data-URL binnenkomen opslaan in de tabel images */
 async function storeImages(env, slug, s) {
-  const refs = [[s.school, 'logo', 'logo'], [s.theme, 'decoTop', 'decoTop'], [s.theme, 'decoBot', 'decoBot']];
+  const refs = [[s.school, 'logo', 'logo'], [s.theme, 'decoTop', 'decoTop'], [s.theme, 'decoBot', 'decoBot'], [s.theme, 'bgImg', 'bgImg'], [s.theme, 'fgImg', 'fgImg']];
   for (const [obj, field, k] of refs) {
     const v = obj && obj[field];
     if (typeof v !== 'string' || !v.startsWith('data:')) continue;
@@ -338,7 +347,7 @@ async function api(req, env, parts, url) {
           }
           const fix = v => typeof v === 'string' ? v.replace('/img/s/' + src.slug + '/', '/img/s/' + slug + '/') : v;
           st.school.logo = b.logoMee ? fix(st.school.logo) : '';
-          st.theme.decoTop = fix(st.theme.decoTop); st.theme.decoBot = fix(st.theme.decoBot);
+          st.theme.decoTop = fix(st.theme.decoTop); st.theme.decoBot = fix(st.theme.decoBot); st.theme.bgImg = fix(st.theme.bgImg || ''); st.theme.fgImg = fix(st.theme.fgImg || '');
         }
         const now = Date.now();
         await env.DB.prepare('INSERT INTO schools (slug, naam, code, settings, created, updated) VALUES (?,?,?,?,?,?)')
@@ -420,7 +429,7 @@ async function api(req, env, parts, url) {
       try { await storeImages(env, school.slug, b); } catch (e) { return fail(e.message, 413); }
       const st = cleanSettings(b, school.slug, school.settings);
       // niet meer gebruikte eigen afbeeldingen opruimen
-      const used = [st.school.logo, st.theme.decoTop, st.theme.decoBot].join(' ');
+      const used = [st.school.logo, st.theme.decoTop, st.theme.decoBot, st.theme.bgImg, st.theme.fgImg].join(' ');
       for (const k of IMG_KEYS) if (!used.includes('/img/s/' + school.slug + '/' + k + '?')) await env.DB.prepare('DELETE FROM images WHERE slug = ? AND k = ?').bind(school.slug, k).run();
       await env.DB.prepare('UPDATE schools SET settings = ?, naam = ?, updated = ? WHERE slug = ?').bind(JSON.stringify(st), st.school.naam, Date.now(), school.slug).run();
       return json({ ok: true, settings: st });

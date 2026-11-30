@@ -126,7 +126,10 @@ function posterHTML(S){
   for(let p=0;p<2;p++){
     let cols = '';
     for(let i=0;i<6;i++) cols += monthCol(S,idx,p*6+i);
-    out += '<section class="poster">'+deco(S,'top')+'<div class="hd">'+logoHTML(S)+'<h1>'+titleText(S)+'</h1></div><div class="cols">'+cols+'</div><div class="legend">'+legendHTML(S)+'</div>'+deco(S,'bot')+'</section>';
+    const t = S.theme, h1c = (p===1 && t.accent2) ? ' style="color:'+t.accent2+'"' : '';
+    const bg = t.bgImg ? '<img class="lay bgl" alt="" src="'+t.bgImg+'" style="opacity:'+(t.bgOpacity==null?1:t.bgOpacity)+'">' : '';
+    const fg = t.fgImg ? '<img class="lay fgl" alt="" src="'+t.fgImg+'">' : '';
+    out += '<section class="poster">'+bg+deco(S,'top')+'<div class="hd">'+logoHTML(S)+'<h1'+h1c+'>'+titleText(S)+'</h1></div><div class="cols">'+cols+'</div><div class="legend">'+legendHTML(S)+'</div>'+deco(S,'bot')+fg+'</section>';
   }
   return out+'</div>';
 }
@@ -210,6 +213,9 @@ const JO_CSS = `
 /* poster (A3 liggend) */
 .jo .poster{position:relative;width:420mm;height:297mm;background:#fff;overflow:hidden;margin:0 0 6mm;break-after:page;page-break-after:always}
 .jo .poster .deco{position:absolute;left:0;width:420mm}
+.jo .poster .lay{position:absolute;left:0;top:0;width:420mm;height:297mm;object-fit:fill;pointer-events:none}
+.jo .poster .cols,.jo .poster .hd,.jo .poster .legend{z-index:1}
+.jo .poster .fgl{z-index:2}
 .jo .poster .deco.top{top:0;height:15mm}
 .jo .poster .deco.bot{bottom:0;height:26mm}
 .jo .poster .deco.img{display:flex;overflow:hidden;height:auto}
