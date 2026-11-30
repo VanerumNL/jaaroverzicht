@@ -59,6 +59,21 @@ async function ensureSchema(env) {
       .bind('deschouw', 'BS De Schouw', newCode(), JSON.stringify(st), now, now).run();
   }
   try { await env.DB.prepare('ALTER TABLE schools ADD COLUMN pw TEXT').run(); } catch (e) { /* bestaat al */ }
+  // Eenmalig: De Tandem aanmaken (eigen stijl, geen handjesrand). Daarna niet opnieuw, ook niet als hij wordt verwijderd.
+  await env.DB.prepare('CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT)').run();
+  const seeded = await env.DB.prepare("SELECT v FROM meta WHERE k = 'seed_tandem'").first('v');
+  if (!seeded) {
+    const st = templateSettings('De Tandem');
+    st.school.slogan = 'samen op weg';
+    st.theme.decoMode = 'geen';
+    st.theme.accent = '#f29a1f';
+    const now = Date.now();
+    await env.DB.batch([
+      env.DB.prepare('INSERT OR IGNORE INTO schools (slug, naam, code, settings, created, updated) VALUES (?,?,?,?,?,?)')
+        .bind('detandem', 'De Tandem', newCode(), JSON.stringify(st), now, now),
+      env.DB.prepare("INSERT OR REPLACE INTO meta (k, v) VALUES ('seed_tandem', ?)").bind(String(now))
+    ]);
+  }
   schemaReady = true;
 }
 
